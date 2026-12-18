@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "adb-bridge",
   "name": "ADB Bridge",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Windows only. Shares this PC's adb server with a remote Linux workstation over an SSH reverse tunnel (to ~/.adb/adb.sock or a port) and reconnects when it drops.",
   "license": "MIT",
   "repository": "https://github.com/nicksungyu/orca-adb-bridge",
