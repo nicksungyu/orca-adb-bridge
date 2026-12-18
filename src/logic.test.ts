@@ -1,4 +1,5 @@
 import { assert, test } from 'orca/testing'
+import { resolveLang } from './i18n'
 import { adbHint, checkForm, dropped, parseOutput, pickReconnect, sshGone, summarize, tunnelKind } from './logic'
 import type { Report, TunnelState } from './protocol'
 
@@ -53,15 +54,15 @@ test('tunnel kinds', () => {
 })
 
 test('status bar summary takes the worst tunnel that should run', () => {
-  assert.equal(summarize(report(tunnel()), [], null).tone, 'success')
-  assert.equal(summarize(report(tunnel()), [], null).text, 'ADB')
+  assert.equal(summarize(report(tunnel()), [], null, 'en').tone, 'success')
+  assert.equal(summarize(report(tunnel()), [], null, 'en').text, 'ADB')
   const two = report(tunnel(), tunnel({ id: 't2', name: 'b', running: false }))
-  assert.equal(summarize(two, [], null).tone, 'danger')
-  assert.equal(summarize(two, [], null).text, 'ADB 1/2')
+  assert.equal(summarize(two, [], null, 'en').tone, 'danger')
+  assert.equal(summarize(two, [], null, 'en').text, 'ADB 1/2')
   // Stopped by hand: not counted as down.
-  assert.equal(summarize(two, ['t2'], null).tone, 'success')
-  assert.equal(summarize(report(), [], null).tone, 'neutral')
-  assert.equal(summarize(null, [], 'start').text, 'ADB …')
+  assert.equal(summarize(two, ['t2'], null, 'en').tone, 'success')
+  assert.equal(summarize(report(), [], null, 'en').tone, 'neutral')
+  assert.equal(summarize(null, [], 'start', 'en').text, 'ADB …')
 })
 
 test('reconnect picks an enabled, down, not paused tunnel once a minute', () => {
@@ -93,26 +94,45 @@ test('a full check is due when a running tunnel lost an ssh process', () => {
 
 test('form checks', () => {
   const base = { id: null, name: '', username: 'user', host: '10.0.0.5', ssh_port: '', adb_remote: '~/.adb/adb.sock', identity_file: '' }
-  const ok = checkForm(base)
+  const ok = checkForm(base, 'en')
   assert.ok('value' in ok)
   if ('value' in ok) {
     assert.equal(ok.value.ssh_port, 22)
     assert.deepEqual(ok.value.adb, { socket: '~/.adb/adb.sock' })
   }
-  const port = checkForm({ ...base, adb_remote: '15037' })
+  const port = checkForm({ ...base, adb_remote: '15037' }, 'en')
   assert.ok('value' in port && 'port' in (port.value.adb ?? {}))
-  assert.ok('error' in checkForm({ ...base, username: '' }))
-  assert.ok('error' in checkForm({ ...base, host: 'a b' }))
-  assert.ok('error' in checkForm({ ...base, ssh_port: '70000' }))
-  assert.ok('error' in checkForm({ ...base, adb_remote: 'relative/path.sock' }))
-  assert.ok('error' in checkForm({ ...base, adb_remote: '~/a b.sock' }))
-  assert.ok('error' in checkForm({ ...base, adb_remote: '' }))
-  const quoted = checkForm({ ...base, identity_file: '"C:\\keys\\id_ed25519"' })
+  assert.ok('error' in checkForm({ ...base, username: '' }, 'en'))
+  assert.ok('error' in checkForm({ ...base, host: 'a b' }, 'en'))
+  assert.ok('error' in checkForm({ ...base, ssh_port: '70000' }, 'en'))
+  assert.ok('error' in checkForm({ ...base, adb_remote: 'relative/path.sock' }, 'en'))
+  assert.ok('error' in checkForm({ ...base, adb_remote: '~/a b.sock' }, 'en'))
+  assert.ok('error' in checkForm({ ...base, adb_remote: '' }, 'en'))
+  const quoted = checkForm({ ...base, identity_file: '"C:\\keys\\id_ed25519"' }, 'en')
   assert.ok('value' in quoted && quoted.value.identity_file === 'C:\\keys\\id_ed25519')
 })
 
 test('adb hint for the workstation', () => {
-  assert.equal(adbHint('~/.adb/adb.sock'), '')
-  assert.ok(adbHint('15037').startsWith('adb -P 15037'))
-  assert.equal(adbHint(''), '')
+  assert.equal(adbHint('~/.adb/adb.sock', 'en'), '')
+  assert.ok(adbHint('15037', 'en').startsWith('adb -P 15037'))
+  assert.equal(adbHint('', 'en'), '')
+})
+
+test('language: the setting wins, auto follows the locale', () => {
+  assert.equal(resolveLang('auto', 'zh-TW'), 'zh')
+  assert.equal(resolveLang('auto', 'zh-Hant'), 'zh')
+  assert.equal(resolveLang('auto', 'en-US'), 'en')
+  assert.equal(resolveLang('auto', 'ja-JP'), 'en')
+  assert.equal(resolveLang(undefined, undefined), 'en')
+  assert.equal(resolveLang('en', 'zh-TW'), 'en')
+  assert.equal(resolveLang('zh-TW', 'en-US'), 'zh')
+})
+
+test('summary and form errors in both languages', () => {
+  const r = report(tunnel())
+  assert.match(summarize(r, [], null, 'en').tooltip, /Connected/)
+  assert.match(summarize(r, [], null, 'zh').tooltip, /已連線/)
+  const empty = { id: null, name: '', username: '', host: 'h', ssh_port: '22', adb_remote: '~/.adb/adb.sock', identity_file: '' }
+  assert.deepEqual(checkForm(empty, 'en'), { error: 'Enter the remote user' })
+  assert.deepEqual(checkForm(empty, 'zh'), { error: '請填遠端帳號' })
 })

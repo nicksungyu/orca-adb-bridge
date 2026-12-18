@@ -14,10 +14,10 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { type Lang, resolveLang, STRINGS, type Strings } from './i18n'
 import {
   checkForm,
   dropped,
-  KIND_TEXT,
   parseOutput,
   pickReconnect,
   sshGone,
@@ -37,6 +37,9 @@ const PROBE_MS = 60_000
 const STATUS_ID = 'tunnel'
 
 type Json = Record<string, unknown>
+
+/** The interface text in use, also for runProgram below; set from the `language` setting. */
+let msgs: Strings = STRINGS.en
 
 // ---- environment for powershell ----
 
@@ -88,7 +91,7 @@ function runProgram(program: string, args: string[], timeoutMs: number): Promise
     try {
       child = spawn(program, args, { env: childEnv(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
     } catch (e) {
-      resolve({ code: -1, text: `無法執行 ${program}：${e}` })
+      resolve({ code: -1, text: msgs.cannotRun(program, String(e)) })
       return
     }
     child.stdout?.setEncoding('utf8')
@@ -99,9 +102,9 @@ function runProgram(program: string, args: string[], timeoutMs: number): Promise
       try {
         child.kill()
       } catch {}
-      finish(-1, `\n逾時（${timeoutMs / 1000} 秒），已中止。`)
+      finish(-1, `\n${msgs.timedOut(timeoutMs / 1000)}`)
     }, timeoutMs)
-    child.on('error', (e) => finish(-1, `\n無法執行 ${program}：${e.message}`))
+    child.on('error', (e) => finish(-1, `\n${msgs.cannotRun(program, e.message)}`))
     child.on('exit', (code) => setTimeout(() => finish(code ?? -1), 1500))
     child.on('close', (code) => finish(code ?? -1))
   })
@@ -131,7 +134,20 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     output: '',
     failed: false,
     at: 0,
-    script: BUNDLED_SCRIPT
+    script: BUNDLED_SCRIPT,
+    lang: 'en' as Lang
+  }
+
+  // The `language` setting; `auto` follows Orca's interface language, which the panel reports
+  // (a worker cannot read it), and the system's until a panel has been open.
+  let uiLocale = Intl.DateTimeFormat().resolvedOptions().locale
+  /** Picks the language again; true when it changed. */
+  async function refreshLang(): Promise<boolean> {
+    const lang = resolveLang(await setting('language', 'auto'), uiLocale)
+    msgs = STRINGS[lang]
+    if (lang === state.lang) return false
+    state.lang = lang
+    return true
   }
   // Stopped by hand (this Orca run): left down by auto-reconnect until started by hand.
   const paused = new Set<string>()
@@ -150,7 +166,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       cfg.tunnels = Array.isArray(cfg.tunnels) ? cfg.tunnels : cfg.tunnels ? [cfg.tunnels] : []
       return { cfg, error: null }
     } catch (e) {
-      return { cfg: { tunnels: [] }, error: `讀不到 ${p}：${(e as Error).message}` }
+      return { cfg: { tunnels: [] }, error: msgs.cannotRead(p, (e as Error).message) }
     }
   }
   function writeConfig(cfg: Json): void {
@@ -173,13 +189,14 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       config: (cfg.tunnels as Json[]).filter((t) => t && typeof t === 'object').map(viewConfig),
       configPath: configPath(),
       configError: error,
-      script: state.script
+      script: state.script,
+      lang: state.lang
     }
   }
 
   async function publish(): Promise<void> {
     if (stopped) return
-    const s = summarize(state.report, [...paused], state.busy)
+    const s = summarize(state.report, [...paused], state.busy, state.lang)
     try {
       await orca.host.call('statusBar.update', { id: STATUS_ID, text: s.text, tone: s.tone, tooltip: s.tooltip, icon: 'link' })
     } catch (e) {
@@ -223,11 +240,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   ): Promise<{ code: number; report: Report | null; output: string }> {
     const script = await scriptPath()
     state.script = script
-    if (!existsSync(script)) return { code: -1, report: null, output: `找不到 ${script}（外掛設定的 tunnel.ps1 路徑）` }
+    if (!existsSync(script)) return { code: -1, report: null, output: msgs.scriptMissing(script) }
     const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Action', action, '-Json', ...extra]
     const { code, text } = await runProgram(powershellExe(), args, RUN_TIMEOUT_MS)
     const { report, output } = parseOutput(text.trim())
-    return { code, report, output: output || (code === 0 ? '(沒有輸出)' : `結束碼 ${code}`) }
+    return { code, report, output: output || (code === 0 ? msgs.noOutput : msgs.exitCode(code)) }
   }
 
   async function notifyDrops(before: Report | null, after: Report | null): Promise<void> {
@@ -235,8 +252,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     if (!lost.length || !(await setting('notifyOnDrop', true))) return
     try {
       await orca.host.call('notifications.show', {
-        title: 'ADB Bridge 已中斷',
-        body: lost.map((t) => `${t.name}（${t.target}）`).join('、')
+        title: msgs.dropTitle,
+        body: lost.map((t) => msgs.dropItem(t.name, t.target)).join(msgs.listSep)
       })
     } catch {}
   }
@@ -340,15 +357,26 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   function summaryText(): string {
     const r = state.report
-    if (!r) return state.output || 'ADB Bridge：還沒有狀態'
-    const lines = r.tunnels.map((t) => `${t.name}：${KIND_TEXT[tunnelKind(t, paused.has(t.id))]}${t.error && !t.running ? `（${t.error}）` : ''}`)
-    if (!lines.length) lines.push('還沒有通道：在 ADB Bridge 面板新增')
+    if (!r) return state.output || msgs.noStatus
+    const lines = r.tunnels.map((t) =>
+      msgs.tunnelLine(t.name, msgs.kind[tunnelKind(t, paused.has(t.id))], t.error && !t.running ? t.error : null)
+    )
+    if (!lines.length) lines.push(msgs.noTunnels)
     return lines.join('\n')
   }
 
   // ---- panel requests ----
 
-  orca.panels.handle('tunnel.snapshot', () => snapshot())
+  orca.panels.handle('tunnel.snapshot', async (input) => {
+    if (input?.locale && input.locale !== uiLocale) {
+      uiLocale = input.locale
+      if (await refreshLang()) await publish()
+    }
+    return snapshot()
+  })
+  orca.settings.onDidChange(() => {
+    void refreshLang().then((changed) => (changed ? publish() : undefined))
+  })
 
   orca.panels.handle('tunnel.run', ({ action, id }) => {
     if (!['start', 'stop'].includes(action)) throw Object.assign(new Error(`unknown action ${action}`), { code: 'invalid_params' })
@@ -362,8 +390,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     if (error) throw Object.assign(new Error(error), { code: 'conflict' })
     const tunnels = cfg.tunnels as Json[]
     const existing = form.id ? tunnels.find((t) => t?.id === form.id) : undefined
-    if (form.id && !existing) throw Object.assign(new Error('這條通道已經不在設定檔裡了，請重新整理'), { code: 'conflict' })
-    const checked = checkForm(form)
+    if (form.id && !existing) throw Object.assign(new Error(msgs.tunnelGone), { code: 'conflict' })
+    const checked = checkForm(form, state.lang)
     if ('error' in checked) throw Object.assign(new Error(checked.error), { code: 'invalid_params' })
     const v = checked.value
     const t: Json = existing ?? { id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, enabled: true, forwards: [] }
@@ -417,7 +445,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
         const r = await runProgram(cli, ['plugin', 'open', key, '--panel', 'adb-bridge', '--json'], 20_000)
         if (r.code === 0) return undefined
         orca.log(`${cli} plugin open: exit ${r.code} ${r.text.trim().slice(0, 300)}`)
-        if (!/ENOENT|無法執行/.test(r.text)) break
+        if (!/ENOENT|無法執行|Cannot run/.test(r.text)) break
       }
     }
     return summaryText()
@@ -453,6 +481,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   // ---- start ----
 
+  await refreshLang()
   await publish()
   const autoStart = await setting('autoStart', true)
   if (autoStart) {

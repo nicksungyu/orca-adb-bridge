@@ -1,4 +1,5 @@
 // Pure helpers shared by the worker and the panel (no Node, no Orca calls), so tests can run them.
+import { type Lang, STRINGS } from './i18n'
 import type { Report, TunnelConfig, TunnelForm, TunnelState } from './protocol'
 
 /** up: connected and every forward answers; partial: connected, some forward doesn't answer (e.g. the
@@ -7,14 +8,8 @@ import type { Report, TunnelConfig, TunnelForm, TunnelState } from './protocol'
 export type Kind = 'up' | 'partial' | 'down' | 'paused' | 'off' | 'unknown'
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 
-export const KIND_TEXT: Record<Kind, string> = {
-  up: '已連線',
-  partial: '已連線，部分轉發沒有回應',
-  down: '未連線',
-  paused: '已手動停止',
-  off: '停用',
-  unknown: '檢查中…'
-}
+/** A kind as the person reads it. */
+export const kindText = (kind: Kind, lang: Lang): string => STRINGS[lang].kind[kind]
 export const KIND_TONE: Record<Kind, Tone> = {
   up: 'success',
   partial: 'warning',
@@ -62,9 +57,11 @@ export function tunnelKind(t: TunnelState | undefined, paused = false): Kind {
 export function summarize(
   report: Report | null,
   paused: readonly string[],
-  busy: string | null
+  busy: string | null,
+  lang: Lang
 ): { text: string; tone: Tone; tooltip: string } {
-  if (!report) return { text: busy ? 'ADB …' : 'ADB', tone: 'neutral', tooltip: 'ADB Bridge：檢查中…' }
+  const m = STRINGS[lang]
+  if (!report) return { text: busy ? 'ADB …' : 'ADB', tone: 'neutral', tooltip: m.checking }
   const kinds = report.tunnels.map((t) => ({ t, k: tunnelKind(t, paused.includes(t.id)) }))
   const on = kinds.filter(({ k }) => k !== 'off' && k !== 'paused')
   const up = on.filter(({ k }) => k === 'up').length
@@ -75,9 +72,9 @@ export function summarize(
       : on.some(({ k }) => k === 'partial')
         ? 'warning'
         : 'success'
-  const lines = kinds.map(({ t, k }) => `${t.name}：${KIND_TEXT[k]}${t.error && !t.running ? `（${t.error}）` : ''}`)
-  if (!report.tunnels.length) lines.push('還沒有通道：在 ADB Bridge 面板新增')
-  lines.push(`adb server 127.0.0.1:${report.adb.port}：${report.adb.up ? '執行中' : '沒有執行'}`)
+  const lines = kinds.map(({ t, k }) => m.tunnelLine(t.name, m.kind[k], t.error && !t.running ? t.error : null))
+  if (!report.tunnels.length) lines.push(m.noTunnels)
+  lines.push(m.adbServer(report.adb.port, report.adb.up))
   const count = on.length > 1 ? ` ${up}/${on.length}` : ''
   return { text: `ADB${count}${busy ? ' …' : ''}`, tone, tooltip: `ADB Bridge\n${lines.join('\n')}` }
 }
@@ -113,8 +110,8 @@ export const portOk = (s: string): boolean => /^\d+$/.test(s) && +s >= 1 && +s <
 
 /** What the person types on the workstation to reach this PC's adb server. Nothing for a socket:
  *  tunnel.ps1 puts ADB_SERVER_SOCKET in the workstation's ~/.bashrc itself. */
-export function adbHint(adbRemote: string): string {
-  return portOk(adbRemote) ? `adb -P ${adbRemote} devices   # 同一台主機的其他帳號也連得到` : ''
+export function adbHint(adbRemote: string, lang: Lang): string {
+  return portOk(adbRemote) ? `adb -P ${adbRemote} devices   ${STRINGS[lang].adbHintNote}` : ''
 }
 
 export type CheckedForm = {
@@ -127,24 +124,25 @@ export type CheckedForm = {
 }
 
 /** Checks the form. */
-export function checkForm(f: TunnelForm): { error: string } | { value: CheckedForm } {
+export function checkForm(f: TunnelForm, lang: Lang): { error: string } | { value: CheckedForm } {
   const name = f.name.trim()
   const username = f.username.trim()
   const host = f.host.trim()
   const port = f.ssh_port.trim() || '22'
   const adb = f.adb_remote.trim()
   const identity = f.identity_file.trim().replace(/^"(.*)"$/, '$1')
-  if (!username) return { error: '請填遠端帳號' }
-  if (/[\s@:'"]/.test(username)) return { error: '遠端帳號不能有空白、@、: 或引號' }
-  if (!host) return { error: '請填遠端主機' }
-  if (/[\s@'"]/.test(host)) return { error: '遠端主機不能有空白、@ 或引號' }
-  if (!portOk(port)) return { error: 'SSH port 要是 1–65535' }
-  if (name.length > 64) return { error: '名稱最多 64 個字' }
-  if (!adb) return { error: `請填遠端 adb：socket 路徑（建議 ${DEFAULT_SOCKET}）或 port 號` }
+  const m = STRINGS[lang]
+  if (!username) return { error: m.needUser }
+  if (/[\s@:'"]/.test(username)) return { error: m.badUser }
+  if (!host) return { error: m.needHost }
+  if (/[\s@'"]/.test(host)) return { error: m.badHost }
+  if (!portOk(port)) return { error: m.badPort }
+  if (name.length > 64) return { error: m.longName }
+  if (!adb) return { error: m.needAdb(DEFAULT_SOCKET) }
   let a: CheckedForm['adb']
   if (portOk(adb)) a = { port: Number(adb) }
   else if (socketOk(adb)) a = { socket: adb }
-  else return { error: '遠端 adb 要是 port 號，或 / 或 ~/ 開頭、沒有空白、: 和引號的 socket 路徑（最多 100 字）' }
+  else return { error: m.badAdb }
   return { value: { name, username, host, ssh_port: Number(port), adb: a, identity_file: identity } }
 }
 

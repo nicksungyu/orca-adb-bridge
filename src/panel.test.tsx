@@ -40,7 +40,8 @@ const base: Snapshot = {
   ],
   configPath: 'C:\\Users\\me\\.orca-tunnel\\tunnels.json',
   configError: null,
-  script: 'C:\\plugin\\scripts\\tunnel.ps1'
+  script: 'C:\\plugin\\scripts\\tunnel.ps1',
+  lang: 'zh'
 }
 
 test('shows each tunnel and its state, with no export hint for a socket', async () => {
@@ -139,5 +140,28 @@ test('the port warning shows only while the remote adb is a port', async () => {
   assert.ok(view.find(warning))
   await view.type({ label: '遠端 adb' }, '~/.adb/adb.sock', { replace: true })
   assert.equal(view.find(warning), null)
+  await view.unmount()
+})
+
+test('English when the worker picks English, and the panel sends Orca\'s locale', async () => {
+  const seen: unknown[] = []
+  const host = mockHost({
+    requests: {
+      'tunnel.snapshot': (input) => {
+        seen.push(input)
+        return { ...base, lang: 'en' as const }
+      }
+    }
+  })
+  const view = await mount(panel, { host, locale: 'en-US' })
+  assert.deepEqual(seen, [{ locale: 'en-US' }])
+  assert.ok(view.find({ text: 'Connected' }))
+  assert.ok(view.find({ text: 'Responding' }))
+  assert.ok(view.find({ type: 'IconButton', label: 'Stop' }))
+  await view.press({ type: 'IconButton', label: 'Add tunnel' })
+  assert.ok(view.find({ label: 'Remote host' }))
+  await view.type({ label: 'Remote adb' }, '5037', { replace: true })
+  assert.ok(view.find({ text: /other accounts on the same host/ }))
+  assert.deepEqual(view.errors, [])
   await view.unmount()
 })

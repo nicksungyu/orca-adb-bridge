@@ -1,4 +1,5 @@
 // The panel <-> worker contract, declared once: src/panel.tsx and src/worker.ts both read it.
+import type { Lang } from './i18n'
 
 /** One forward of a running tunnel, as tunnel.ps1 reports it. */
 export type ForwardState = {
@@ -68,13 +69,16 @@ export type Snapshot = {
   configError: string | null
   /** The tunnel.ps1 in use. */
   script: string
+  /** The language the panel, status bar and notifications use (the `language` setting, or Orca's). */
+  lang: Lang
 }
 
 export type RunInput = { action: 'start' | 'stop'; id: string }
 
 declare module 'orca' {
   interface PluginRequests {
-    'tunnel.snapshot': { output: Snapshot }
+    /** `locale`: Orca's interface language, which the `auto` language setting follows. */
+    'tunnel.snapshot': { input: { locale?: string }; output: Snapshot }
     /** Queues the action and answers at once; `tunnel.changed` follows as it runs. */
     'tunnel.run': { input: RunInput; output: Snapshot }
     /** Checks and saves the form (invalid_params with the reason), then starts or checks it. */

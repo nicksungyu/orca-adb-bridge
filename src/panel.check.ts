@@ -14,7 +14,8 @@ const empty: Snapshot = {
   config: [],
   configPath: 'C:\\Users\\me\\.orca-tunnel\\tunnels.json',
   configError: null,
-  script: 'C:\\plugin\\scripts\\tunnel.ps1'
+  script: 'C:\\plugin\\scripts\\tunnel.ps1',
+  lang: 'en'
 }
 
 const one: Snapshot = {
@@ -45,5 +46,6 @@ const quiet = { autoStart: false, autoReconnect: false, notifyOnDrop: false }
 
 export default defineCheck({
   empty: { settings: quiet, requests: { 'tunnel.snapshot': empty } },
-  down: { settings: quiet, requests: { 'tunnel.snapshot': one } }
+  down: { settings: quiet, requests: { 'tunnel.snapshot': one } },
+  downZh: { settings: quiet, requests: { 'tunnel.snapshot': { ...one, lang: 'zh' } } }
 })
