@@ -40,9 +40,13 @@ Orca 會列出外掛需要的權限，請你核准。
 - 背景檢查：每 10 秒在本機確認通道的 ssh 程序還在；每 60 秒（或 ssh 程序不見時立刻）登入工作站
   探測一次。通道斷了 10 秒內就會發現並重連。
 - Orca 啟動時自動連線、斷線自動重連（同一條至少間隔 60 秒；手動停止的不重連）、斷線時通知。
-- 命令面板：「ADB Bridge: Open panel／開啟面板」。
-- 設定（Settings → Plugins → ADB Bridge）：介面語言（跟隨 Orca、English、繁體中文）、自動連線、
-  自動重連、斷線通知、`tunnel.ps1` 路徑。
+- 命令面板：「ADB Bridge: Open panel」。
+- 設定（Settings → Plugins → ADB Bridge，設定名稱是英文）：
+  - Language：介面語言，可選 Follow Orca（跟隨 Orca）、English、繁體中文
+  - Connect when Orca starts：Orca 啟動時自動連線
+  - Reconnect when a tunnel drops：斷線自動重連
+  - Notify when a tunnel drops：斷線時通知
+  - tunnel.ps1 path：`tunnel.ps1` 路徑
 
 ## 運作方式
 

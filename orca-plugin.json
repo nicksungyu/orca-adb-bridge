@@ -3,7 +3,7 @@
   "id": "adb-bridge",
   "name": "ADB Bridge",
   "version": "0.1.0",
-  "description": "Windows only. Shares this PC's adb server with a remote Linux workstation over an SSH reverse tunnel (to ~/.adb/adb.sock or a port) and reconnects when it drops. 僅支援 Windows：用 SSH 反向通道把這台的 adb server 分享給遠端 Linux 工作站，斷線自動重連。",
+  "description": "Windows only. Shares this PC's adb server with a remote Linux workstation over an SSH reverse tunnel (to ~/.adb/adb.sock or a port) and reconnects when it drops.",
   "license": "MIT",
   "repository": "https://github.com/nicksungyu/orca-adb-bridge",
   "engines": {
@@ -27,7 +27,7 @@
     "commands": [
       {
         "id": "tunnel.open",
-        "title": "ADB Bridge: Open panel／開啟面板"
+        "title": "ADB Bridge: Open panel"
       }
     ],
     "statusBarItems": [
@@ -43,8 +43,8 @@
     "settings": [
       {
         "key": "language",
-        "title": "Language／介面語言",
-        "description": "Language of the panel, status bar and notifications. Follow Orca uses Orca's interface language. 面板、狀態列與通知的語言；「Follow Orca」跟隨 Orca 的介面語言。",
+        "title": "Language",
+        "description": "Language of the panel, status bar and notifications. Follow Orca uses Orca's interface language.",
         "type": "string",
         "default": "auto",
         "enum": [
@@ -53,35 +53,35 @@
           "zh-TW"
         ],
         "enumLabels": [
-          "Follow Orca／跟隨 Orca",
+          "Follow Orca",
           "English",
           "繁體中文"
         ]
       },
       {
         "key": "autoStart",
-        "title": "Connect when Orca starts／Orca 啟動時自動連線",
-        "description": "Connects every enabled tunnel when the plugin starts. 外掛啟動時連上所有啟用的通道。",
+        "title": "Connect when Orca starts",
+        "description": "Connects every enabled tunnel when the plugin starts.",
         "type": "boolean",
         "default": true
       },
       {
         "key": "autoReconnect",
-        "title": "Reconnect when a tunnel drops／斷線自動重連",
-        "description": "Reconnects an enabled tunnel that drops, at most once a minute per tunnel. Tunnels you stopped stay stopped. 啟用的通道斷線時自動重連（同一條至少間隔 60 秒）；手動停止的通道不會被重連。",
+        "title": "Reconnect when a tunnel drops",
+        "description": "Reconnects an enabled tunnel that drops, at most once a minute per tunnel. Tunnels you stopped stay stopped.",
         "type": "boolean",
         "default": true
       },
       {
         "key": "notifyOnDrop",
-        "title": "Notify when a tunnel drops／斷線時通知",
+        "title": "Notify when a tunnel drops",
         "type": "boolean",
         "default": true
       },
       {
         "key": "scriptPath",
-        "title": "tunnel.ps1 path／tunnel.ps1 路徑",
-        "description": "Blank uses the bundled scripts/tunnel.ps1 (settings in ~/.orca-tunnel). Another tunnel.ps1 keeps its settings where that script says. 空白 = 使用外掛內附的 scripts/tunnel.ps1（設定檔在 ~/.orca-tunnel）；指向別的 tunnel.ps1 時，設定檔改用那份腳本自己的位置。",
+        "title": "tunnel.ps1 path",
+        "description": "Blank uses the bundled scripts/tunnel.ps1 (settings in ~/.orca-tunnel). Another tunnel.ps1 keeps its settings where that script says.",
         "type": "string",
         "default": "",
         "placeholder": "C:\\path\\to\\tunnel.ps1"
