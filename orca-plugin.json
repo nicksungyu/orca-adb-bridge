@@ -1,0 +1,73 @@
+{
+  "manifestVersion": 2,
+  "id": "adb-bridge",
+  "name": "ADB Bridge",
+  "version": "0.1.0",
+  "description": "SSH 反向通道：把這台 Windows 的 adb server 轉到遠端工作站的 unix socket（~/.adb/adb.sock）或 port，斷線自動重連。設定存在 ~/.orca-tunnel/tunnels.json。",
+  "license": "MIT",
+  "repository": "https://github.com/nicksungyu/orca-adb-bridge",
+  "engines": {
+    "orca": ">=1.4.274"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "adb-bridge",
+        "title": "ADB Bridge",
+        "icon": { "path": "M3 20V12a9 9 0 0 1 18 0v8 M7 20v-7a5 5 0 0 1 10 0v7 M2 20h20" },
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      { "id": "tunnel.open", "title": "ADB Bridge：開啟面板" }
+    ],
+    "statusBarItems": [
+      {
+        "id": "tunnel",
+        "text": "ADB",
+        "icon": "link",
+        "tone": "neutral",
+        "tooltip": "ADB Bridge：檢查中…",
+        "command": "tunnel.open"
+      }
+    ],
+    "settings": [
+      {
+        "key": "autoStart",
+        "title": "Orca 啟動時自動連線",
+        "description": "外掛啟動時連上所有「啟用」的通道。",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "autoReconnect",
+        "title": "斷線自動重連",
+        "description": "啟用的通道斷線時自動重連（同一條通道至少間隔 60 秒）。手動停止的通道不會被重連。",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "notifyOnDrop",
+        "title": "斷線時通知",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "scriptPath",
+        "title": "tunnel.ps1 路徑",
+        "description": "空白 = 使用外掛內附的 scripts/tunnel.ps1（設定檔在 ~/.orca-tunnel）。指向別的 tunnel.ps1 時，設定檔改用那份腳本自己的位置。",
+        "type": "string",
+        "default": "",
+        "placeholder": "C:\\path\\to\\tunnel.ps1"
+      }
+    ]
+  },
+  "capabilities": [
+    { "kind": "settings:own" },
+    { "kind": "notifications:show" }
+  ]
+}
